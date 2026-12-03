@@ -1,0 +1,735 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>真心話大冒險轉盤</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+/* Layout: one-screen party app. Step 1 picks a category (two cards), step 2 is a 3D WebGPU wheel under a spotlight, one action button, result card below. Deliberately a single dark "stage lighting" look. */
+:root {
+  --bg: #110d22;
+  --bg-2: #221a40;
+  --fg: #f7f2ff;
+  --muted: #a99fcc;
+  --truth: #49c2ff;
+  --truth-2: #2a6fe0;
+  --dare: #ff6a55;
+  --dare-2: #e02f6c;
+  --gold: #ffcf4a;
+  --accent: var(--gold);
+  --accent-2: #e09a10;
+  --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  color-scheme: dark;
+}
+:root[data-mode="truth"] { --accent: var(--truth); --accent-2: var(--truth-2); }
+:root[data-mode="dare"] { --accent: var(--dare); --accent-2: var(--dare-2); }
+html, body { height: 100%; }
+[hidden] { display: none !important; }
+body {
+  background: radial-gradient(130% 70% at 50% 0%, var(--bg-2), var(--bg) 72%) fixed, var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  -webkit-tap-highlight-color: transparent;
+}
+.app {
+  max-width: 540px;
+  margin: 0 auto;
+  min-height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-block: 18px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+h1 .t { color: var(--truth); }
+h1 .d { color: var(--dare); }
+h1 .x { color: var(--muted); font-weight: 500; font-size: 0.6em; padding: 0 0.35em; }
+
+.step {
+  margin: 0;
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+  color: var(--muted);
+  align-self: flex-start;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+.mode {
+  font: inherit;
+  color: var(--fg);
+  text-align: left;
+  border: 2px solid rgba(255,255,255,.12);
+  border-radius: 18px;
+  padding: 14px 16px;
+  background: rgba(255,255,255,.04);
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  transition: transform .15s, border-color .2s, background .2s, box-shadow .2s, opacity .2s;
+}
+.mode b { font-size: 1.35rem; font-weight: 900; letter-spacing: .06em; }
+.mode span { font-size: .85rem; color: var(--muted); }
+.mode[data-mode="truth"] b { color: var(--truth); }
+.mode[data-mode="dare"] b { color: var(--dare); }
+.mode[aria-pressed="true"][data-mode="truth"] {
+  border-color: var(--truth);
+  background: linear-gradient(150deg, rgba(73,194,255,.22), rgba(42,111,224,.08));
+  box-shadow: 0 0 24px rgba(73,194,255,.35);
+}
+.mode[aria-pressed="true"][data-mode="dare"] {
+  border-color: var(--dare);
+  background: linear-gradient(150deg, rgba(255,106,85,.22), rgba(224,47,108,.08));
+  box-shadow: 0 0 24px rgba(255,106,85,.35);
+}
+.mode:active { transform: scale(.97); }
+.mode:disabled { cursor: not-allowed; opacity: .45; }
+.mode:focus-visible, .go:focus-visible, .stage:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.modes.nudge { animation: nudge .5s; }
+@keyframes nudge { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+.stage {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 1 / 1.02;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 24px;
+  overflow: hidden;
+  background: radial-gradient(60% 55% at 50% 45%, rgba(255,207,74,.10), transparent 70%);
+}
+.stage canvas { width: 100%; height: 100%; display: block; }
+.badge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0,0,0,.45);
+  color: var(--muted);
+  pointer-events: none;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 24px;
+  color: var(--muted);
+  font-weight: 700;
+  pointer-events: none;
+}
+.flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(45% 45% at 50% 20%, var(--accent), transparent 70%);
+  opacity: 0;
+  mix-blend-mode: screen;
+}
+.flash.on { animation: flash .9s ease-out; }
+@keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+
+.go {
+  font: inherit;
+  font-weight: 900;
+  font-size: 1.25rem;
+  letter-spacing: .12em;
+  border: 0;
+  border-radius: 16px;
+  padding: 14px 0;
+  width: min(100%, 340px);
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 6px 0 rgba(0,0,0,.4), 0 0 28px color-mix(in srgb, var(--accent) 45%, transparent);
+  cursor: pointer;
+  transition: transform .08s, box-shadow .08s, opacity .2s;
+  text-shadow: 0 1px 2px rgba(0,0,0,.35);
+}
+.go:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+.go:disabled { opacity: .55; cursor: default; }
+.hint { margin: -6px 0 0; color: var(--muted); font-size: .9rem; text-align: center; }
+
+.result {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 20px;
+  padding: 18px 22px 20px;
+  background: rgba(255,255,255,0.05);
+  border: 2px solid var(--accent);
+  display: grid;
+  gap: 8px;
+  text-align: center;
+}
+.result .tag {
+  justify-self: center;
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #140e26;
+}
+.result .title { font-size: 1.15rem; font-weight: 900; color: var(--gold); }
+.result .text { font-size: clamp(1.1rem, 4.6vw, 1.4rem); font-weight: 700; line-height: 1.55; text-wrap: balance; }
+.result.pop { animation: pop .5s cubic-bezier(.2,1.5,.4,1); }
+@keyframes pop { from { transform: scale(.8); opacity: .2; } to { transform: scale(1); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .result.pop, .flash.on, .modes.nudge { animation: none; }
+}
+</style>
+
+<div class="app">
+  <h1><span class="t">真心話</span><span class="x">or</span><span class="d">大冒險</span></h1>
+
+  <p class="step">STEP 1　先選類別</p>
+  <div class="modes" id="modes" role="group" aria-label="選擇類別">
+    <button class="mode" id="mode-truth" data-mode="truth" aria-pressed="false"><b>真心話</b><span>老實回答 10 題</span></button>
+    <button class="mode" id="mode-dare" data-mode="dare" aria-pressed="false"><b>大冒險</b><span>照做挑戰 10 題</span></button>
+  </div>
+
+  <p class="step">STEP 2　碰一下開始轉，再碰一下停</p>
+  <div class="stage" id="stage" tabindex="0" role="button" aria-label="轉盤，點一下開始，再點一下停止">
+    <canvas id="wheel"></canvas>
+    <div class="flash" id="flash"></div>
+    <div class="overlay" id="overlay">轉盤載入中…</div>
+    <span class="badge" id="badge"></span>
+  </div>
+
+  <button class="go" id="go" disabled>請先選類別</button>
+  <p class="hint" id="hint">選好真心話或大冒險，轉盤就會換上 10 個題目</p>
+
+  <section class="result" id="result" aria-live="polite">
+    <span class="tag" id="r-tag">準備中</span>
+    <div class="title" id="r-title">還沒開始</div>
+    <div class="text" id="r-text">轉到哪題就做哪題，不准賴皮！</div>
+  </section>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js",
+    "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import { pass } from "three/tsl";
+import { bloom } from "three/addons/tsl/display/BloomNode.js";
+
+const DATA = {
+  truth: {
+    name: "真心話",
+    accent: 0x49c2ff,
+    accent2: 0x7a5cff,
+    colors: ["#1f5fd1", "#3bb6f5", "#5a47e6", "#1fb7a8"],
+    items: [
+      ["初戀", "你的初戀是幾歲的時候？對方是怎樣的人？"],
+      ["最糗的事", "說一件你到現在想起來還會尷尬到腳趾抓地的糗事。"],
+      ["誰最有魅力", "在場的人裡，你覺得誰最有魅力？為什麼？"],
+      ["最近的謊", "你最近一次說謊是什麼時候？騙了誰、騙了什麼？"],
+      ["搜尋紀錄", "打開手機，唸出你最近的三筆搜尋紀錄。"],
+      ["偷看手機", "你有沒有偷看過別人的手機？看到了什麼？"],
+      ["理想型", "描述你的理想型，越具體越好（外表、個性、職業都要講）。"],
+      ["怪習慣", "你最怕被別人知道的一個怪習慣是什麼？"],
+      ["最後悔", "到目前為止，你最後悔的一件事是什麼？"],
+      ["交換人生", "如果能和在場一個人交換人生一天，你選誰？想做什麼？"]
+    ]
+  },
+  dare: {
+    name: "大冒險",
+    accent: 0xff6a55,
+    accent2: 0xff2f8a,
+    colors: ["#d42a63", "#ff6a4d", "#f08a1c", "#b02fc0"],
+    items: [
+      ["模仿大賽", "模仿在場的一個人，讓大家猜你在演誰。"],
+      ["深情清唱", "用最深情的表情清唱一段副歌。"],
+      ["醜照大頭貼", "拍一張醜臉自拍，設成通訊軟體大頭貼 10 分鐘。"],
+      ["神秘訊息", "傳「我剛剛突然想到你」給聊天列表第三個人，不能解釋。"],
+      ["即興熱舞", "隨便放一首歌，跳 15 秒即興舞蹈。"],
+      ["繞口令", "「四是四，十是十，十四是十四，四十是四十」快速唸三遍不能錯。"],
+      ["卡通配音", "接下來兩輪，都要用卡通人物的聲音說話。"],
+      ["憋笑挑戰", "跟右手邊的人對看 30 秒，誰先笑誰就再轉一次。"],
+      ["美食節目", "用美食節目主持人的口吻，介紹桌上任一樣東西 20 秒。"],
+      ["真心讚美", "對在場每個人各說一句真心的讚美。"]
+    ]
+  }
+};
+
+const $ = id => document.getElementById(id);
+const canvas = $("wheel"), stage = $("stage"), goBtn = $("go"), hint = $("hint");
+const overlay = $("overlay"), badge = $("badge"), flashEl = $("flash"), modesEl = $("modes");
+const result = $("result"), rTag = $("r-tag"), rTitle = $("r-title"), rText = $("r-text");
+const modeBtns = document.querySelectorAll(".mode");
+
+const TAU = Math.PI * 2;
+const N = 10;
+const SEG = TAU / N;
+const SPEED = 12;          // rad/s at full spin
+const R = 2;               // wheel radius
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let mode = null;
+let state = "idle";        // idle | windup | spinning | stopping | flipping
+let theta = 0;             // wheel rotation (rad), decreases = clockwise
+let vel = 0;               // current angular speed (positive)
+let phaseT = 0;            // time in current phase
+let stopFrom = 0, stopDist = 0, stopDur = 1;
+let flipFrom = 0;
+let winner = -1;
+let winFlash = 0;          // 1 -> 0 after landing
+let energy = 0;            // 0 idle .. 1 full spin, drives lights
+let pointerKick = 0;
+let lastIdx = -1;
+let clockLast = performance.now();
+
+/* ---------- wheel face texture ---------- */
+const face = document.createElement("canvas");
+face.width = face.height = 1024;
+const fctx = face.getContext("2d");
+
+function drawFace(highlight = -1) {
+  const S = 1024, c = S / 2, r = c - 8;
+  fctx.clearRect(0, 0, S, S);
+  if (!mode) {
+    const g = fctx.createRadialGradient(c, c, 40, c, c, r);
+    g.addColorStop(0, "#3a3260"); g.addColorStop(1, "#1d1838");
+    fctx.fillStyle = g;
+    fctx.beginPath(); fctx.arc(c, c, r, 0, TAU); fctx.fill();
+    for (let i = 0; i < N; i++) {
+      fctx.save(); fctx.translate(c, c); fctx.rotate(i * SEG);
+      fctx.strokeStyle = "rgba(255,255,255,.08)"; fctx.lineWidth = 4;
+      fctx.beginPath(); fctx.moveTo(0, 0); fctx.lineTo(r, 0); fctx.stroke();
+      fctx.restore();
+    }
+    fctx.fillStyle = "#cfc6f0";
+    fctx.textAlign = "center"; fctx.textBaseline = "middle";
+    fctx.font = `900 64px "Noto Sans TC", "PingFang TC", sans-serif`;
+    fctx.fillText("請先選擇", c, c - 230);
+    fctx.fillText("真心話 或 大冒險", c, c + 230);
+    return;
+  }
+  const set = DATA[mode];
+  fctx.fillStyle = "#16112b";
+  fctx.beginPath(); fctx.arc(c, c, r, 0, TAU); fctx.fill();
+  for (let i = 0; i < N; i++) {
+    const a0 = i * SEG, a1 = a0 + SEG;
+    fctx.save();
+    fctx.translate(c, c);
+    fctx.beginPath(); fctx.moveTo(0, 0); fctx.arc(0, 0, r, a0, a1); fctx.closePath();
+    const g = fctx.createRadialGradient(0, 0, 60, 0, 0, r);
+    const base = set.colors[i % set.colors.length];
+    g.addColorStop(0, shade(base, 0.35)); g.addColorStop(0.7, base); g.addColorStop(1, shade(base, -0.25));
+    fctx.fillStyle = g;
+    fctx.globalAlpha = highlight >= 0 && highlight !== i ? 0.28 : 1;
+    fctx.fill();
+    fctx.globalAlpha = 1;
+    fctx.strokeStyle = "rgba(255,230,160,.85)"; fctx.lineWidth = 6; fctx.stroke();
+    // label
+    fctx.rotate(a0 + SEG / 2);
+    fctx.textAlign = "right"; fctx.textBaseline = "middle";
+    fctx.shadowColor = "rgba(0,0,0,.45)"; fctx.shadowBlur = 8;
+    fctx.fillStyle = highlight >= 0 && highlight !== i ? "rgba(255,255,255,.35)" : "#ffffff";
+    fctx.font = `900 54px "Noto Sans TC", "PingFang TC", sans-serif`;
+    fctx.fillText(set.items[i][0], r - 46, 0);
+    fctx.font = `700 40px "Noto Sans TC", sans-serif`;
+    fctx.globalAlpha = 0.7;
+    fctx.fillText(String(i + 1), r * 0.36, 0);
+    fctx.restore();
+  }
+}
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const t = amt < 0 ? 0 : 255, p = Math.abs(amt);
+  r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b);
+  return `rgb(${r},${g},${b})`;
+}
+
+/* ---------- three.js scene ---------- */
+let renderer, scene, camera, post, bloomPass, faceTex, faceMat, spinner, flipper, tilt;
+let bulbs = [], keyLight, rimA, rimB, pointerLight, pointerMesh, glowRing, floorMat;
+
+async function init() {
+  renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true });
+  await renderer.init();
+  const isGPU = !!renderer.backend?.isWebGPUBackend;
+  badge.textContent = isGPU ? "WebGPU" : "WebGL 2 相容模式";
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.setClearColor(0x000000, 0);
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  camera.position.set(0, 0.35, 8.2);
+  camera.lookAt(0, 0.05, 0);
+
+  // backdrop that catches shadow and colored light
+  floorMat = new THREE.MeshStandardMaterial({ color: 0x1a1433, roughness: 0.9, metalness: 0 });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), floorMat);
+  back.position.z = -1.4;
+  back.receiveShadow = true;
+  scene.add(back);
+
+  tilt = new THREE.Group();          // gentle lean back
+  tilt.rotation.x = -0.22;
+  scene.add(tilt);
+  flipper = new THREE.Group();       // used for the category-change flip
+  tilt.add(flipper);
+  spinner = new THREE.Group();       // rotates around Z
+  flipper.add(spinner);
+
+  // wheel body
+  const gold = new THREE.MeshStandardMaterial({ color: 0xf2c14e, metalness: 0.95, roughness: 0.28 });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x2a2140, metalness: 0.7, roughness: 0.45 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.08, R + 0.12, 0.3, 96), darkMetal);
+  body.rotation.x = Math.PI / 2;
+  body.position.z = -0.16;
+  body.castShadow = true;
+  spinner.add(body);
+
+  faceTex = new THREE.CanvasTexture(face);
+  faceTex.colorSpace = THREE.SRGBColorSpace;
+  faceTex.anisotropy = 8;
+  faceMat = new THREE.MeshStandardMaterial({
+    map: faceTex, emissiveMap: faceTex, emissive: 0xffffff, emissiveIntensity: 0.18,
+    roughness: 0.35, metalness: 0.1
+  });
+  const faceMesh = new THREE.Mesh(new THREE.CircleGeometry(R, 128), faceMat);
+  faceMesh.position.z = 0.001;
+  faceMesh.receiveShadow = true;
+  spinner.add(faceMesh);
+
+  // gold rim
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R + 0.06, 0.1, 24, 160), gold);
+  rim.castShadow = true;
+  spinner.add(rim);
+
+  // segment pegs on the rim
+  const pegGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.16, 16);
+  for (let i = 0; i < N; i++) {
+    const a = -i * SEG;  // texture angle i*SEG maps to local -angle (canvas y is down)
+    const peg = new THREE.Mesh(pegGeo, gold);
+    peg.rotation.x = Math.PI / 2;
+    peg.position.set(Math.cos(a) * (R - 0.04), Math.sin(a) * (R - 0.04), 0.08);
+    peg.castShadow = true;
+    spinner.add(peg);
+  }
+
+  // hub
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.24, 48), gold);
+  hub.rotation.x = Math.PI / 2;
+  hub.position.z = 0.1;
+  hub.castShadow = true;
+  spinner.add(hub);
+  const hubCap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 16, 0, TAU, 0, Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0xfff1c0, metalness: 0.6, roughness: 0.2, emissive: 0xffc94a, emissiveIntensity: 0.2 }));
+  hubCap.rotation.x = Math.PI / 2;
+  hubCap.position.z = 0.22;
+  spinner.add(hubCap);
+  bulbs.hubCap = hubCap;
+
+  // marquee bulbs on a fixed outer ring (they do not spin, they chase)
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R + 0.36, 0.07, 16, 160), darkMetal);
+  ring.position.z = -0.08;
+  ring.receiveShadow = true;
+  flipper.add(ring);
+  const bulbGeo = new THREE.SphereGeometry(0.075, 20, 12);
+  const BULBS = 32;
+  for (let i = 0; i < BULBS; i++) {
+    const a = (i / BULBS) * TAU;
+    const m = new THREE.MeshStandardMaterial({ color: 0xfff3c8, emissive: 0xffd27a, emissiveIntensity: 0.4, roughness: 0.3 });
+    const b = new THREE.Mesh(bulbGeo, m);
+    b.position.set(Math.cos(a) * (R + 0.36), Math.sin(a) * (R + 0.36), 0.02);
+    flipper.add(b);
+    bulbs.push(b);
+  }
+
+  // halo that glows behind the wheel during spin
+  glowRing = new THREE.Mesh(new THREE.RingGeometry(R + 0.45, R + 0.75, 128),
+    new THREE.MeshBasicMaterial({ color: 0xffcf4a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glowRing.position.z = -0.2;
+  flipper.add(glowRing);
+
+  // pointer (fixed, top)
+  const ptrShape = new THREE.Shape();
+  ptrShape.moveTo(0, -0.42); ptrShape.lineTo(0.22, 0.08); ptrShape.quadraticCurveTo(0, 0.32, -0.22, 0.08); ptrShape.closePath();
+  pointerMesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(ptrShape, { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 }),
+    new THREE.MeshStandardMaterial({ color: 0xffd65c, metalness: 0.8, roughness: 0.22, emissive: 0xff9d00, emissiveIntensity: 0.15 }));
+  const ptrPivot = new THREE.Group();
+  ptrPivot.position.set(0, R + 0.28, 0.22);
+  pointerMesh.position.y = -0.05;
+  pointerMesh.castShadow = true;
+  ptrPivot.add(pointerMesh);
+  tilt.add(ptrPivot);
+  pointerMesh.userData.pivot = ptrPivot;
+
+  // lights
+  scene.add(new THREE.HemisphereLight(0x8f86c9, 0x140f26, 0.55));
+  keyLight = new THREE.SpotLight(0xfff0d6, 60, 0, 0.42, 0.55, 1.2);
+  keyLight.position.set(1.8, 4.6, 7.5);
+  keyLight.target.position.set(0, 0, 0);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.bias = -0.0008;
+  scene.add(keyLight, keyLight.target);
+
+  rimA = new THREE.PointLight(0xffcf4a, 6, 0, 1.1);
+  rimB = new THREE.PointLight(0xffcf4a, 6, 0, 1.1);
+  scene.add(rimA, rimB);
+
+  pointerLight = new THREE.PointLight(0xffd27a, 2, 0, 1.5);
+  pointerLight.position.set(0, R + 0.6, 1.2);
+  tilt.add(pointerLight);
+
+  // post: bloom for the glow
+  post = new THREE.PostProcessing(renderer);
+  const scenePass = pass(scene, camera);
+  const color = scenePass.getTextureNode("output");
+  bloomPass = bloom(color, 0.35, 0.4, 0.7);
+  post.outputNode = color.add(bloomPass);
+
+  try { await document.fonts.load(`900 54px "Noto Sans TC"`); } catch (e) {}
+  drawFace(); faceTex.needsUpdate = true;
+
+  resize();
+  new ResizeObserver(resize).observe(stage);
+  overlay.hidden = true;
+  renderer.setAnimationLoop(frame);
+}
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+/* ---------- animation ---------- */
+const accentCol = new THREE.Color(0xffcf4a), accent2Col = new THREE.Color(0xffcf4a);
+const tmpCol = new THREE.Color();
+
+function idxAt(th) {
+  // local angle under the pointer = PI/2 - theta; texture angle = -(local)
+  const phi = (((th - Math.PI / 2) % TAU) + TAU) % TAU;
+  return Math.floor(phi / SEG) % N;
+}
+
+function frame() {
+  const now = performance.now();
+  const dt = Math.min((now - clockLast) / 1000, 0.05);
+  clockLast = now;
+  const t = now / 1000;
+  phaseT += dt;
+
+  if (state === "windup") {
+    // small backswing, then accelerate hard
+    const back = 0.28, total = 0.75;
+    if (phaseT < back) {
+      const p = phaseT / back;
+      vel = -2.2 * Math.sin(p * Math.PI);
+    } else {
+      const p = Math.min((phaseT - back) / (total - back), 1);
+      vel = SPEED * p * p;
+      if (p >= 1) { state = "spinning"; phaseT = 0; vel = SPEED; }
+    }
+    theta -= vel * dt;
+    energy = Math.min(1, energy + dt * 1.6);
+  } else if (state === "spinning") {
+    vel = SPEED;
+    theta -= vel * dt;
+    energy = Math.min(1, energy + dt * 2);
+  } else if (state === "stopping") {
+    const p = Math.min(phaseT / stopDur, 1);
+    theta = stopFrom - stopDist * (1 - (1 - p) * (1 - p));
+    vel = SPEED * (1 - p);
+    energy = Math.max(0.15, 1 - p * 0.9);
+    if (p >= 1) land();
+  } else if (state === "flipping") {
+    const p = Math.min(phaseT / 0.9, 1);
+    const e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    flipper.rotation.y = flipFrom + e * TAU;
+    if (!flipper.userData.swapped && p > 0.5) { flipper.userData.swapped = true; drawFace(); faceTex.needsUpdate = true; }
+    energy = Math.sin(p * Math.PI) * 0.7;
+    if (p >= 1) { flipper.rotation.y = 0; state = "idle"; setUI(); }
+  } else {
+    energy = Math.max(0, energy - dt * 0.8);
+  }
+  spinner.rotation.z = theta;
+
+  // pointer clicks against pegs
+  const idx = idxAt(theta);
+  if (idx !== lastIdx && (state === "spinning" || state === "stopping" || state === "windup")) {
+    pointerKick = Math.min(1, 0.35 + vel / SPEED * 0.4);
+  }
+  lastIdx = idx;
+  pointerKick *= Math.pow(0.0008, dt);
+  pointerMesh.userData.pivot.rotation.z = -pointerKick * 0.5 + Math.sin(t * 40) * pointerKick * 0.08;
+
+  winFlash = Math.max(0, winFlash - dt * 0.9);
+  const idleBreath = 0.5 + 0.5 * Math.sin(t * 1.6);
+
+  // marquee bulbs
+  const chaseSpeed = 4 + vel * 1.4;
+  bulbs.forEach((b, i) => {
+    let on;
+    if (winFlash > 0) on = Math.sin(t * 22) > 0 ? 1 : 0.15;
+    else if (energy > 0.05) on = ((i + Math.floor(t * chaseSpeed)) % 4 === 0) ? 1 : 0.12;
+    else on = 0.3 + 0.35 * (0.5 + 0.5 * Math.sin(t * 2 + i * 0.6));
+    b.material.emissiveIntensity = on * (2.2 + winFlash * 1.2);
+    b.material.emissive.copy(mode ? (i % 2 ? accentCol : accent2Col) : tmpCol.set(0xffd27a));
+  });
+
+  // orbiting colored lights speed up with the wheel
+  const orbit = t * (0.6 + energy * 5);
+  rimA.position.set(Math.cos(orbit) * 3.4, Math.sin(orbit) * 3.4, 2.2);
+  rimB.position.set(Math.cos(orbit + Math.PI) * 3.4, Math.sin(orbit + Math.PI) * 3.4, 2.2);
+  rimA.color.copy(accentCol); rimB.color.copy(accent2Col);
+  rimA.intensity = rimB.intensity = 2 + energy * 4 + winFlash * 3;
+
+  keyLight.intensity = 45 + energy * 8 + winFlash * 25;
+  keyLight.angle = 0.42 - winFlash * 0.12;
+  pointerLight.intensity = 1.5 + pointerKick * 4 + winFlash * 5;
+  faceMat.emissiveIntensity = 0.12 + energy * 0.1 + winFlash * 0.25 + (state === "idle" && mode ? idleBreath * 0.05 : 0);
+  bulbs.hubCap.material.emissiveIntensity = 0.2 + energy * 0.8 + winFlash * 1.2;
+  glowRing.material.color.copy(accentCol);
+  glowRing.material.opacity = energy * 0.22 + winFlash * 0.3;
+  bloomPass.strength.value = 0.35 + energy * 0.2 + winFlash * 0.35;
+
+  // camera breathes in a little while spinning
+  const z = 8.2 - energy * 0.55 - winFlash * 0.35;
+  camera.position.set(Math.sin(t * 0.4) * 0.15 * (1 - energy), 0.35 + energy * 0.15, z);
+  camera.lookAt(0, 0.05, 0);
+
+  post.render();
+}
+
+/* ---------- interaction ---------- */
+function setUI() {
+  const busy = state !== "idle";
+  modeBtns.forEach(b => b.disabled = busy);
+  if (!mode) {
+    goBtn.disabled = true; goBtn.textContent = "請先選類別";
+    hint.textContent = "選好真心話或大冒險，轉盤就會換上 10 個題目";
+    return;
+  }
+  if (state === "idle") { goBtn.disabled = false; goBtn.textContent = winner >= 0 ? "再轉一次" : "開始旋轉"; hint.textContent = "碰轉盤或按鈕：第一下開始轉，第二下慢慢停下"; }
+  else if (state === "windup" || state === "spinning") { goBtn.disabled = false; goBtn.textContent = "停！"; hint.textContent = "再碰一下，轉盤會慢慢停下"; }
+  else if (state === "stopping") { goBtn.disabled = true; goBtn.textContent = "減速中…"; hint.textContent = "快停了…"; }
+  else if (state === "flipping") { goBtn.disabled = true; goBtn.textContent = "換題中…"; }
+}
+
+function startSpin() {
+  if (winner >= 0) { winner = -1; drawFace(); faceTex.needsUpdate = true; }
+  state = reduceMotion ? "spinning" : "windup";
+  phaseT = 0;
+  rTitle.textContent = "轉轉轉…";
+  rText.textContent = "看看命運會選中哪一題";
+  rTag.textContent = DATA[mode].name;
+  setUI();
+}
+
+function stopSpin() {
+  if (state === "windup") { state = "spinning"; vel = SPEED; }
+  const k = Math.floor(Math.random() * N);
+  const j = 0.2 + Math.random() * 0.6;
+  // final theta must satisfy (theta - PI/2) mod TAU = (k + j) * SEG
+  const want = Math.PI / 2 + (k + j) * SEG;
+  let d = (((theta - want) % TAU) + TAU) % TAU;
+  const minD = reduceMotion ? TAU : TAU * 2.6;
+  while (d < minD) d += TAU;
+  stopFrom = theta; stopDist = d;
+  stopDur = 2 * d / SPEED;   // quadratic ease-out starts at exactly SPEED
+  state = "stopping"; phaseT = 0;
+  setUI();
+}
+
+function land() {
+  state = "idle";
+  vel = 0;
+  winner = idxAt(theta);
+  winFlash = 1;
+  drawFace(winner); faceTex.needsUpdate = true;
+  const item = DATA[mode].items[winner];
+  rTag.textContent = `${DATA[mode].name} · 第 ${winner + 1} 題`;
+  rTitle.textContent = item[0];
+  rText.textContent = item[1];
+  result.classList.remove("pop"); void result.offsetWidth; result.classList.add("pop");
+  flashEl.classList.remove("on"); void flashEl.offsetWidth; flashEl.classList.add("on");
+  if (navigator.vibrate) try { navigator.vibrate([30, 40, 60]); } catch (e) {}
+  setUI();
+}
+
+function tap() {
+  if (!renderer) return;
+  if (!mode) {
+    modesEl.classList.remove("nudge"); void modesEl.offsetWidth; modesEl.classList.add("nudge");
+    return;
+  }
+  if (state === "idle") startSpin();
+  else if (state === "windup" || state === "spinning") stopSpin();
+}
+
+function chooseMode(m) {
+  if (state !== "idle" || m === mode) return;
+  mode = m;
+  winner = -1;
+  document.documentElement.dataset.mode = m;
+  modeBtns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+  accentCol.set(DATA[m].accent); accent2Col.set(DATA[m].accent2);
+  rTag.textContent = DATA[m].name;
+  rTitle.textContent = "準備好了嗎？";
+  rText.textContent = m === "truth" ? "轉到哪題就要老實回答，不准賴皮！" : "轉到哪題就要照做，不准賴皮！";
+  if (!renderer) return;
+  if (reduceMotion) { drawFace(); faceTex.needsUpdate = true; setUI(); return; }
+  flipper.userData.swapped = false;
+  flipFrom = 0;
+  state = "flipping"; phaseT = 0;
+  setUI();
+}
+
+stage.addEventListener("pointerdown", e => { e.preventDefault(); tap(); });
+stage.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(); } });
+goBtn.addEventListener("click", tap);
+modeBtns.forEach(b => b.addEventListener("click", () => chooseMode(b.dataset.mode)));
+
+init().catch(err => {
+  console.error(err);
+  overlay.hidden = false;
+  overlay.textContent = "這個瀏覽器無法啟動 3D 轉盤（需要 WebGPU 或 WebGL 2）。請改用最新版 Chrome、Edge 或 Safari 開啟。";
+});
+</script>
+
+</body></html>
