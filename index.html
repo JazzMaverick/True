@@ -208,8 +208,8 @@ h1 .x { color: var(--muted); font-weight: 500; font-size: 0.6em; padding: 0 0.35
 
   <p class="step">STEP 1　先選類別</p>
   <div class="modes" id="modes" role="group" aria-label="選擇類別">
-    <button class="mode" id="mode-truth" data-mode="truth" aria-pressed="false"><b>真心話</b><span>老實回答 10 題</span></button>
-    <button class="mode" id="mode-dare" data-mode="dare" aria-pressed="false"><b>大冒險</b><span>照做挑戰 10 題</span></button>
+    <button class="mode" id="mode-truth" data-mode="truth" aria-pressed="false"><b>真心話</b><span>老實回答 20 題</span></button>
+    <button class="mode" id="mode-dare" data-mode="dare" aria-pressed="false"><b>大冒險</b><span>照做挑戰 20 題</span></button>
   </div>
 
   <p class="step">STEP 2　碰一下開始轉，再碰一下停</p>
@@ -221,7 +221,7 @@ h1 .x { color: var(--muted); font-weight: 500; font-size: 0.6em; padding: 0 0.35
   </div>
 
   <button class="go" id="go" disabled>請先選類別</button>
-  <p class="hint" id="hint">選好真心話或大冒險，轉盤就會換上 10 個題目</p>
+  <p class="hint" id="hint">選好真心話或大冒險，轉盤就會換上 20 個題目</p>
 
   <section class="result" id="result" aria-live="polite">
     <span class="tag" id="r-tag">準備中</span>
@@ -250,7 +250,7 @@ const DATA = {
     name: "真心話",
     accent: 0x49c2ff,
     accent2: 0x7a5cff,
-    colors: ["#1f5fd1", "#3bb6f5", "#5a47e6", "#1fb7a8"],
+    colors: ["#62b9f2", "#9fd6fb", "#8f86f5", "#5fd2bf"],
     items: [
       ["初戀", "你的初戀是幾歲的時候？對方是怎樣的人？"],
       ["最糗的事", "說一件你到現在想起來還會尷尬到腳趾抓地的糗事。"],
@@ -261,14 +261,24 @@ const DATA = {
       ["理想型", "描述你的理想型，越具體越好（外表、個性、職業都要講）。"],
       ["怪習慣", "你最怕被別人知道的一個怪習慣是什麼？"],
       ["最後悔", "到目前為止，你最後悔的一件事是什麼？"],
-      ["交換人生", "如果能和在場一個人交換人生一天，你選誰？想做什麼？"]
+      ["交換人生", "如果能和在場一個人交換人生一天，你選誰？想做什麼？"],
+      ["最近一次哭", "你最近一次哭是什麼時候？為什麼？"],
+      ["前任", "用三個詞形容你的前任（或最近的曖昧對象）。"],
+      ["第一印象", "說出你對左手邊那個人的第一印象。"],
+      ["最後悔的錢", "你買過最貴、最後悔的東西是什麼？"],
+      ["告白經驗", "你有被告白拒絕或拒絕過別人嗎？說說經過。"],
+      ["偷偷追星", "你偷偷在追的明星或網紅是誰？"],
+      ["假裝喜歡", "你曾經假裝喜歡過什麼禮物？送的人是誰？"],
+      ["半夜秘密", "你半夜最常偷偷做的事是什麼？"],
+      ["背後說話", "你有在背後說過在場誰的壞話嗎？說了什麼？"],
+      ["超能力", "如果明天擁有一個超能力，你要什麼？第一件事做什麼？"]
     ]
   },
   dare: {
     name: "大冒險",
     accent: 0xff6a55,
     accent2: 0xff2f8a,
-    colors: ["#d42a63", "#ff6a4d", "#f08a1c", "#b02fc0"],
+    colors: ["#ff8468", "#ffb97e", "#ffad3d", "#ee82c2"],
     items: [
       ["模仿大賽", "模仿在場的一個人，讓大家猜你在演誰。"],
       ["深情清唱", "用最深情的表情清唱一段副歌。"],
@@ -279,7 +289,17 @@ const DATA = {
       ["卡通配音", "接下來兩輪，都要用卡通人物的聲音說話。"],
       ["憋笑挑戰", "跟右手邊的人對看 30 秒，誰先笑誰就再轉一次。"],
       ["美食節目", "用美食節目主持人的口吻，介紹桌上任一樣東西 20 秒。"],
-      ["真心讚美", "對在場每個人各說一句真心的讚美。"]
+      ["真心讚美", "對在場每個人各說一句真心的讚美。"],
+      ["伏地挺身", "現場做 10 下伏地挺身（或 20 下深蹲）。"],
+      ["學動物", "模仿一種動物 15 秒，讓大家猜是什麼。"],
+      ["倒著說話", "接下來一輪，說話都要倒著講（例如「好你」）。"],
+      ["土味情話", "對右手邊的人說一句土味情話，不能笑場。"],
+      ["表情包", "連續做出 5 種誇張表情，讓大家拍照留念。"],
+      ["新聞主播", "用新聞主播的語氣，播報你今天做過的一件小事。"],
+      ["最高音", "用你最高的音唱「祝你生日快樂」第一句。"],
+      ["手背畫畫", "跟任一人猜拳，輸了讓對方在你手背畫一個圖案。"],
+      ["慢動作", "用慢動作從房間一頭走到另一頭。"],
+      ["饒舌介紹", "用饒舌的方式自我介紹 15 秒。"]
     ]
   }
 };
@@ -291,7 +311,7 @@ const result = $("result"), rTag = $("r-tag"), rTitle = $("r-title"), rText = $(
 const modeBtns = document.querySelectorAll(".mode");
 
 const TAU = Math.PI * 2;
-const N = 10;
+const N = 20;
 const SEG = TAU / N;
 const SPEED = 12;          // rad/s at full spin
 const R = 2;               // wheel radius
@@ -313,8 +333,9 @@ let clockLast = performance.now();
 
 /* ---------- wheel face texture ---------- */
 const face = document.createElement("canvas");
-face.width = face.height = 1024;
+face.width = face.height = 2048;
 const fctx = face.getContext("2d");
+fctx.scale(2, 2);
 
 function drawFace(highlight = -1) {
   const S = 1024, c = S / 2, r = c - 8;
@@ -347,22 +368,22 @@ function drawFace(highlight = -1) {
     fctx.beginPath(); fctx.moveTo(0, 0); fctx.arc(0, 0, r, a0, a1); fctx.closePath();
     const g = fctx.createRadialGradient(0, 0, 60, 0, 0, r);
     const base = set.colors[i % set.colors.length];
-    g.addColorStop(0, shade(base, 0.35)); g.addColorStop(0.7, base); g.addColorStop(1, shade(base, -0.25));
+    g.addColorStop(0, shade(base, 0.3)); g.addColorStop(0.7, base); g.addColorStop(1, shade(base, -0.1));
     fctx.fillStyle = g;
-    fctx.globalAlpha = highlight >= 0 && highlight !== i ? 0.28 : 1;
+    fctx.globalAlpha = highlight >= 0 && highlight !== i ? 0.3 : 1;
     fctx.fill();
     fctx.globalAlpha = 1;
     fctx.strokeStyle = "rgba(255,230,160,.85)"; fctx.lineWidth = 6; fctx.stroke();
     // label
     fctx.rotate(a0 + SEG / 2);
     fctx.textAlign = "right"; fctx.textBaseline = "middle";
-    fctx.shadowColor = "rgba(0,0,0,.45)"; fctx.shadowBlur = 8;
-    fctx.fillStyle = highlight >= 0 && highlight !== i ? "rgba(255,255,255,.35)" : "#ffffff";
-    fctx.font = `900 54px "Noto Sans TC", "PingFang TC", sans-serif`;
-    fctx.fillText(set.items[i][0], r - 46, 0);
-    fctx.font = `700 40px "Noto Sans TC", sans-serif`;
-    fctx.globalAlpha = 0.7;
-    fctx.fillText(String(i + 1), r * 0.36, 0);
+    fctx.shadowColor = "rgba(255,255,255,.55)"; fctx.shadowBlur = 4;
+    fctx.fillStyle = highlight >= 0 && highlight !== i ? "rgba(27,20,49,.45)" : "#1b1431";
+    fctx.font = `900 46px "Noto Sans TC", "PingFang TC", sans-serif`;
+    fctx.fillText(set.items[i][0], r - 34, 0);
+    fctx.font = `700 28px "Noto Sans TC", sans-serif`;
+    fctx.globalAlpha = 0.6;
+    fctx.fillText(String(i + 1), r * 0.3, 0);
     fctx.restore();
   }
 }
@@ -385,7 +406,7 @@ async function init() {
   badge.textContent = isGPU ? "WebGPU" : "WebGL 2 相容模式";
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.92;
   renderer.shadowMap.enabled = true;
   renderer.setClearColor(0x000000, 0);
 
@@ -517,7 +538,7 @@ async function init() {
   post = new THREE.PostProcessing(renderer);
   const scenePass = pass(scene, camera);
   const color = scenePass.getTextureNode("output");
-  bloomPass = bloom(color, 0.35, 0.4, 0.7);
+  bloomPass = bloom(color, 0.35, 0.4, 0.9);
   post.outputNode = color.add(bloomPass);
 
   try { await document.fonts.load(`900 54px "Noto Sans TC"`); } catch (e) {}
@@ -617,15 +638,15 @@ function frame() {
   rimA.position.set(Math.cos(orbit) * 3.4, Math.sin(orbit) * 3.4, 2.2);
   rimB.position.set(Math.cos(orbit + Math.PI) * 3.4, Math.sin(orbit + Math.PI) * 3.4, 2.2);
   rimA.color.copy(accentCol); rimB.color.copy(accent2Col);
-  rimA.intensity = rimB.intensity = 2 + energy * 4 + winFlash * 3;
+  rimA.intensity = rimB.intensity = 1.5 + energy * 2.5 + winFlash * 2;
 
-  keyLight.intensity = 45 + energy * 8 + winFlash * 25;
+  keyLight.intensity = 30 + energy * 4 + winFlash * 10;
   keyLight.angle = 0.42 - winFlash * 0.12;
-  pointerLight.intensity = 1.5 + pointerKick * 4 + winFlash * 5;
-  faceMat.emissiveIntensity = 0.12 + energy * 0.1 + winFlash * 0.25 + (state === "idle" && mode ? idleBreath * 0.05 : 0);
+  pointerLight.intensity = 0.8 + pointerKick * 2 + winFlash * 1.5;
+  faceMat.emissiveIntensity = 0.03 + energy * 0.06 + winFlash * 0.1 + (state === "idle" && mode ? idleBreath * 0.05 : 0);
   bulbs.hubCap.material.emissiveIntensity = 0.2 + energy * 0.8 + winFlash * 1.2;
   glowRing.material.color.copy(accentCol);
-  glowRing.material.opacity = energy * 0.22 + winFlash * 0.3;
+  glowRing.material.opacity = energy * 0.15 + winFlash * 0.25;
   bloomPass.strength.value = 0.35 + energy * 0.2 + winFlash * 0.35;
 
   // camera breathes in a little while spinning
@@ -642,7 +663,7 @@ function setUI() {
   modeBtns.forEach(b => b.disabled = busy);
   if (!mode) {
     goBtn.disabled = true; goBtn.textContent = "請先選類別";
-    hint.textContent = "選好真心話或大冒險，轉盤就會換上 10 個題目";
+    hint.textContent = "選好真心話或大冒險，轉盤就會換上 20 個題目";
     return;
   }
   if (state === "idle") { goBtn.disabled = false; goBtn.textContent = winner >= 0 ? "再轉一次" : "開始旋轉"; hint.textContent = "碰轉盤或按鈕：第一下開始轉，第二下慢慢停下"; }
